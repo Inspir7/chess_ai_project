@@ -74,6 +74,38 @@ The GUI looks for `training/rl/checkpoints/alpha_zero_rl_checkpoint_final.pth`, 
 `models/alpha_zero_rl_checkpoint_final.pth`, then the supervised model. If none exists it
 stops with an error instead of playing random moves.
 
+## Engine v2 (`az/`)
+
+The v2 engine replaces the original training stack (kept in `training/` for the thesis
+results; its checkpoints still load in the GUI).
+
+| | v1 (`training/`) | v2 (`az/`) |
+| --- | --- | --- |
+| Input | 15 planes, no castling / en passant / repetition | 21 planes incl. castling, en passant, repetition, 50-move clock |
+| Black's view | rotated 180° | mirrored vertically (king stays on the e-file) |
+| Policy | 64x64 + promotions (collisions) | standard 8x8x73 |
+| Network | 3 conv layers, 0.7M params | residual tower with squeeze-excitation, size set per run |
+| Search | one position per network call | batched across leaves and across games, tree reuse |
+| RL | 2 games / episode, no gating | parallel self-play, playout-cap randomization, gating |
+
+### Training a v2 network
+
+```bash
+# 1. Data: a Lichess monthly dump from https://database.lichess.org/
+python -m az.data lichess lichess_db_standard_rated_2024-01.pgn.zst --out datasets/v2 --max-games 300000
+
+# 2. Supervised pre-training
+python -m az.train --data datasets/v2 --out training/v2/supervised.pt --blocks 6 --channels 64 --steps 100000
+
+# 3. Self-play RL (resumes automatically; mixes in 25% supervised data)
+python -m az.rl --init training/v2/supervised.pt --work training/v2/rl --supervised datasets/v2/train
+
+# 4. Measure strength
+python -m az.arena stockfish training/v2/rl/best.pt --stockfish /path/to/stockfish --elo 1350 1600 1800
+```
+
+The GUI picks up `training/v2/rl/best.pt` (or `training/v2/supervised.pt`) automatically.
+
 ## Tests
 
 ```bash

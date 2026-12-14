@@ -1,10 +1,7 @@
-import math
 import os
 import sys
-import threading
 from pathlib import Path
 
-import torch
 
 from PySide6.QtGui import QColor, QFont, QPainter, QRadialGradient, QPixmap, QImage, QPen, QIcon
 from PySide6.QtWidgets import (
@@ -29,107 +26,51 @@ from gui.game_mode import GameMode
 from gui.analysis_controller import AnalysisController
 from gui.panels import TopMovesWidget
 
+from az.engine import Engine
 from config.paths import default_model_path
-from models.checkpoint import load_model
-from training.mcts import MCTS
 
 
 # =========================================================
 # AI WRAPPER
 # =========================================================
 class ChessAI:
-    """Wraps the trained model and MCTS for the GUI.
+    """Wraps the engine (az.engine) for the GUI.
 
-    Weights: $CHESS_AI_MODEL if set, else the RL checkpoint, else the supervised model
-    (see config/paths.py). Search size: $CHESS_AI_SIMS (default 2000).
+    Weights: $CHESS_AI_MODEL if set, else the newest default (see config/paths.py).
+    Works with both new (v2) checkpoints and the older v1 checkpoints.
+    Search size: $CHESS_AI_SIMS playouts per move (default 2000).
     """
 
     def __init__(self, model_path=None, simulations=None):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        print(f"AI using device: {self.device}")
-
         model_path = Path(model_path) if model_path else default_model_path()
-        # Fail loudly: the old code silently fell back to a random-output model.
-        self.model = load_model(model_path, self.device)
-        print(f"Loaded model weights from {model_path}")
-
         if simulations is None:
             simulations = int(os.environ.get("CHESS_AI_SIMS", "2000"))
-        # No Dirichlet noise: this is real play, not self-play exploration.
-        self.mcts = MCTS(self.model, self.device, simulations=simulations, add_noise=False)
-        # select_move_with_info runs on worker threads; MCTS keeps state (last_root).
-        self._lock = threading.Lock()
+        # Fails loudly (FileNotFoundError) if the weights are missing.
+        self.engine = Engine.from_checkpoint(model_path, playouts=simulations)
+        self.simulations = simulations
+        print(f"Loaded {self.engine.encoding.name} model from {model_path} on {self.engine.device}")
 
     def select_move(self, board):
         move, _ = self.select_move_with_info(board)
         return move
 
     def select_move_with_info(self, board):
-        with self._lock:
-            return self._select_move_with_info(board)
-
-    def _select_move_with_info(self, board):
-        """
-        Адаптер между твоя MCTS и GUI анализа.
-        """
+        """Runs on a worker thread (see GameController); Engine serializes calls itself."""
         try:
-            # 1. Стартираме MCTS (използваме run_with_Q, за да вземем и оценките)
-            # Приемаме, че move_number не е задължителен тук
-            pi, Q = self.mcts.run_with_Q(board)
-
-            if not pi:
-                return None, {}
-
-            # 2. Намираме най-добрия ход (този с най-много посещения/най-високо pi)
-            # Избираме хода, който MCTS е изследвал най-много (най-надеждният ход)
-            root = self.mcts.last_root
-            if root and root.children:
-                best_move = max(root.children.keys(), key=lambda m: root.children[m].visit_count)
-            else:
-                best_move = max(pi, key=pi.get)
-
-            # 3. Подготвяме данни за TopMovesWidget (панела вдясно)
-            top_moves_data = []
-            entropy = 0.0
-            root = self.mcts.last_root
-
-            for move, prob in pi.items():
-                if prob > 0:
-                    entropy -= prob * math.log(prob)
-
-                # Взимаме посещенията от децата на корена в MCTS
-                visits = root.children[move].visit_count if root and move in root.children else 0
-
-                # Линия за прогноза (PV) - тук просто показваме хода
-                pv_line = f"{board.san(move)} (Q: {Q.get(move, 0.0):.2f})"
-
-                top_moves_data.append((move, board.san(move), prob, visits, pv_line))
-
-            # Сортираме за GUI списъка
-            top_moves_data.sort(key=lambda x: x[2], reverse=True)
-
-            # 4. Взимаме общата оценка на позицията (Q стойността на корена)
-            # В MCTS коренът няма Q директно, ползваме средното Q на най-добрия ход
-            current_eval = Q.get(best_move, 0.0)
-
-            info = {
-                "value": current_eval,
-                "top_moves": top_moves_data[:6],
-                "simulations": self.mcts.simulations,
-                "policy": pi,
-                "entropy": entropy
-            }
-
-            # В app.py
-            for move_data in top_moves_data[:3]:
-                print(f"Ход: {move_data[1]}, Вероятност: {move_data[2]:.4f}, Q-стойност: {move_data[4]}")
-            return best_move, info
-
+            a = self.engine.analyse(board, top_n=6)
         except Exception as e:
-            print(f"ГРЕШКА при MCTS анализ: {e}")
-            import traceback
-            traceback.print_exc()
+            print(f"Engine error: {e}")
             return None, {}
+        top = [(m.move, m.san, m.prob, m.visits, f"{m.san} (Q: {m.q:.2f})") for m in a.top_moves]
+        info = {
+            "value": a.value,
+            "top_moves": top,
+            "simulations": a.playouts,
+            "policy": {m.move: m.prob for m in a.top_moves},
+            "entropy": a.entropy,
+        }
+        return a.best_move, info
+
 
 # =========================================================
 # MAIN WINDOW
