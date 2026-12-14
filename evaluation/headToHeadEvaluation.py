@@ -4,6 +4,7 @@ from torch.utils.data import DataLoader, Dataset
 from pathlib import Path
 import torch.nn.functional as F
 from models.AlphaZero import AlphaZeroModel
+from config.paths import PROCESSED_DIR, SUPERVISED_MODEL_PATH, TRAINING_DIR
 
 
 # --- Dataset class ---
@@ -63,9 +64,9 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Paths
-    val_dir = Path("/home/presi/projects/chess_ai_project/training/validation")
-    model_a_path = Path("/home/presi/projects/chess_ai_project/training/alpha_zero_supervised_ep5.pth")
-    model_b_path = Path("/home/presi/projects/chess_ai_project/training/alpha_zero_supervised.pth")
+    val_dir = PROCESSED_DIR / "val"
+    model_a_path = TRAINING_DIR / "alpha_zero_supervised_ep5.pth"
+    model_b_path = SUPERVISED_MODEL_PATH
 
 
     # Load validation data

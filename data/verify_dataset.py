@@ -3,6 +3,7 @@ import torch
 import random
 import chess
 from training.move_encoding import move_to_index, index_to_move, get_total_move_count
+from config.paths import PROCESSED_DIR
 
 
 # ========== Helper: reconstruct board from tensor ==========
@@ -80,8 +81,8 @@ def test_dataset(path_states, path_policies, path_values, samples=100):
 # ================= RUN TEST =================
 if __name__ == "__main__":
     # TODO: Put your actual file paths here:
-    path_states = "/home/presi/projects/chess_ai_project/training/train/train_labeled_states_0.npy"
-    path_policies = "/home/presi/projects/chess_ai_project/training/train/train_labeled_policies_0.npy"
-    path_values = "/home/presi/projects/chess_ai_project/training/train/train_labeled_values_0.npy"
+    path_states = str(PROCESSED_DIR / "train" / "train_states_0.npy")
+    path_policies = str(PROCESSED_DIR / "train" / "train_policies_0.npy")
+    path_values = str(PROCESSED_DIR / "train" / "train_values_0.npy")
 
     test_dataset(path_states, path_policies, path_values, samples=100)

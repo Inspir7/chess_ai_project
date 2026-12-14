@@ -9,9 +9,10 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from models.AlphaZero import AlphaZeroModel
 from training.mcts import MCTS
+from config.paths import SUPERVISED_MODEL_PATH
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-MODEL_PATH = "/home/presi/projects/chess_ai_project/training/alpha_zero_supervised_final.pth"
+MODEL_PATH = str(SUPERVISED_MODEL_PATH)
 
 
 def debug_position(model, fen, description):

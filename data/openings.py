@@ -4,11 +4,12 @@ import chess.pgn
 import pandas as pd
 import time
 import io
+from config.paths import DATA_DIR, GAMES_DB_PATH
 
 # Пътища до файловете
-openings_csv_path = r"C:\Users\prezi\PycharmProjects\chess_ai_project\data\chess_openings.csv"
-db_path = r"C:\Users\prezi\PycharmProjects\chess_ai_project\data\datachess_games.db"
-invalid_games_path = r"C:\Users\prezi\PycharmProjects\chess_ai_project\data\invalid_games.txt"
+openings_csv_path = str(DATA_DIR / "chess_openings.csv")
+db_path = str(GAMES_DB_PATH)
+invalid_games_path = str(DATA_DIR / "invalid_games.txt")
 
 # Зареждане на дебютите
 openings_df = pd.read_csv(openings_csv_path)

@@ -7,6 +7,7 @@ import chess.pgn
 import random
 import multiprocessing
 import os
+from config.paths import PROCESSED_DIR
 
 
 # Функция за определяне на фазата на играта
@@ -62,7 +63,7 @@ def inspect_data(folder):
 
 
 # Папки с данни
-data_dir = "C:\\Users\\prezi\\PycharmProjects\\chess_ai_project\\data\\datasets"
+data_dir = str(PROCESSED_DIR)
 train_dir = os.path.join(data_dir, "train")
 val_dir = os.path.join(data_dir, "validation")
 test_dir = os.path.join(data_dir, "test")

@@ -1,79 +1,78 @@
-# training/replay_buffer.py
+"""Replay buffer for RL self-play samples.
+
+Policies are stored sparsely (indices + probabilities of the moves MCTS visited),
+because a dense 4,672-float vector per position needs about 19 KB, which adds up
+to tens of GB at the buffer sizes used for RL.
+"""
 import random
+from collections import deque
+
 import numpy as np
 import torch
 
+from training.move_encoding import get_total_move_count
+
+
 class ReplayBuffer:
     """
-    Simple Replay Buffer that stores tuples:
-      (state_tensor, policy_vector, value_scalar)
-    - state_tensor: torch tensor or numpy array (C,H,W) or (H,W,C)
-    - policy_vector: numpy array or list of fixed length (total moves)
-    - value_scalar: float (can be None until game end, but training uses 0.0 if None)
+    Stores (state, policy, value) tuples.
+      state:  (15, 8, 8) array (an (8, 8, 15) array is transposed on the way in)
+      policy: dense vector of length TOTAL_MOVES
+      value:  float (None is treated as 0.0)
 
-    API:
-      push(state, policy_vector, value)
-      sample(batch_size) -> list of (state, policy_vector, value)
-      sample_as_tensors(batch_size, device) -> (states, policies, values)
-      clear()
-      __len__()
+    API: push, sample, sample_as_tensors, clear, __len__.
     """
+
     def __init__(self, max_size: int = 50000):
         self.max_size = max_size
-        self.buffer = []
+        self.total_moves = get_total_move_count()
+        self.buffer = deque(maxlen=max_size)
+
+    @staticmethod
+    def _to_numpy(x):
+        if isinstance(x, torch.Tensor):
+            return x.detach().cpu().numpy()
+        return np.asarray(x)
 
     def push(self, state, policy_vector, value):
-        """
-        Append a sample. State/policy can be numpy or torch.
-        We store as they come (but sample_as_tensors will convert).
-        """
-        if len(self.buffer) >= self.max_size:
-            # pop oldest
-            self.buffer.pop(0)
-        self.buffer.append((state, policy_vector, value))
+        state = self._to_numpy(state).astype(np.float32, copy=False)
+        if state.ndim == 3 and state.shape[-1] == 15 and state.shape[0] != 15:
+            state = state.transpose(2, 0, 1)
+        state = np.ascontiguousarray(state, dtype=np.float32)
+
+        policy = self._to_numpy(policy_vector).astype(np.float32, copy=False).reshape(-1)
+        idx = np.flatnonzero(policy).astype(np.int32)
+        probs = policy[idx].astype(np.float32)
+
+        v = 0.0 if value is None else float(value)
+        self.buffer.append((state, idx, probs, v))
+
+    def _densify(self, idx, probs):
+        p = np.zeros(self.total_moves, dtype=np.float32)
+        p[idx] = probs
+        return p
 
     def sample(self, batch_size):
+        """Return (states, policies, values): lists of tensors and a (B, 1) value tensor."""
+        if not self.buffer:
+            return [], [], torch.zeros((0, 1))
         batch = random.sample(self.buffer, min(batch_size, len(self.buffer)))
-        states, policies, values = zip(*batch)
-
-        # Всички state са 3D Tensor (15x8x8)
-        states = [s if isinstance(s, torch.Tensor) else torch.tensor(s, dtype=torch.float32) for s in states]
-        policies = [p if isinstance(p, torch.Tensor) else torch.tensor(p, dtype=torch.float32) for p in policies]
-        values = torch.tensor(values, dtype=torch.float32).unsqueeze(1)
-
+        states = [torch.from_numpy(s) for s, _, _, _ in batch]
+        policies = [torch.from_numpy(self._densify(i, p)) for _, i, p, _ in batch]
+        values = torch.tensor([v for _, _, _, v in batch], dtype=torch.float32).unsqueeze(1)
         return states, policies, values
 
     def sample_as_tensors(self, batch_size: int, device=None):
-        states_list, policies_list, values_tensor = self.sample(batch_size)
-
-        # States -> (B, C, H, W)
-        state_tensors = []
-        for s in states_list:
-            st = s if isinstance(s, torch.Tensor) else torch.tensor(s, dtype=torch.float32)
-            if st.ndim == 3 and st.shape[0] not in (1, 3, 15):
-                st = st.permute(2, 0, 1)
-            state_tensors.append(st)
-
-        states = torch.stack(state_tensors).float()
-
-        # Policies -> (B, 4672)
-        policies = torch.stack([
-            p if isinstance(p, torch.Tensor) else torch.tensor(p, dtype=torch.float32)
-            for p in policies_list
-        ])
-
-        # Values should be (B,)
-        values = values_tensor.view(-1).float()
-
+        states_list, policies_list, values = self.sample(batch_size)
+        states = torch.stack(states_list).float()
+        policies = torch.stack(policies_list)
+        values = values.view(-1).float()
         if device is not None:
-            states = states.to(device)
-            policies = policies.to(device)
-            values = values.to(device)
-
+            states, policies, values = states.to(device), policies.to(device), values.to(device)
         return states, policies, values
 
     def clear(self):
-        self.buffer = []
+        self.buffer.clear()
 
     def __len__(self):
         return len(self.buffer)

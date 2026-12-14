@@ -2,10 +2,11 @@ import torch
 import os
 from models.AlphaZero import AlphaZeroModel
 from training.self_play import play_episode
+from config.paths import RL_MODEL_PATH, SUPERVISED_MODEL_PATH
 
 # === НАСТРОЙКИ ===
-MODEL_1_PATH = "/home/presi/projects/chess_ai_project/training/rl/checkpoints/alpha_zero_rl_checkpoint_final.pth"  # Новият шампион
-MODEL_2_PATH = "/home/presi/projects/chess_ai_project/training/alpha_zero_supervised_STAGE3.pth"  # Хищникът (от Етап 2/3)
+MODEL_1_PATH = str(RL_MODEL_PATH)  # Новият шампион
+MODEL_2_PATH = str(SUPERVISED_MODEL_PATH)  # Хищникът (от Етап 2/3)
 # Ако нямаш STAGE3, ползвай STAGE4 или просто alpha_zero_supervised_ORIGINAL.pth
 
 GAMES = 10  # Брой игри

@@ -6,6 +6,7 @@ import glob
 import chess.pgn
 import chess
 from multiprocessing import Pool, cpu_count
+from config.paths import GAMES_DB_PATH
 
 
 def create_database(db_path):
@@ -140,5 +141,5 @@ def import_pgn_folder(folder_path, db_path, num_processes=None):
 
 if __name__ == "__main__":
     folder_path = r"D:\\pgn2"
-    db_path = r"C:\\Users\\prezi\\PycharmProjects\\chess_ai_project\\data\\datachess_games.db"
+    db_path = str(GAMES_DB_PATH)
     import_pgn_folder(folder_path, db_path)

@@ -39,3 +39,46 @@ Fully functional end-to-end system (training → evaluation → play)
 
 AlphaZero-like systems do not train on autopilot.
 Successful learning is an engineering problem, not just an algorithmic one.
+
+## Setup
+
+Python 3.10+.
+
+```bash
+pip install -e ".[gui,train,dev]"
+```
+
+For CPU-only machines, install PyTorch first with
+`pip install torch --index-url https://download.pytorch.org/whl/cpu`.
+
+Paths are resolved relative to the repository (see `config/paths.py`). Override them with
+environment variables when needed:
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `CHESS_AI_MODEL` | RL checkpoint, else `training/alpha_zero_supervised.pth` | weights the GUI loads |
+| `CHESS_AI_SIMS` | `2000` | MCTS simulations per GUI move |
+| `CHESS_AI_DATA` | `datasets/` | processed training shards |
+| `CHESS_AI_ROOT` | repository folder | project root |
+
+## Running
+
+```bash
+python -m gui.app                                  # desktop GUI
+python -m data.generate_labeled_data               # build supervised shards from data/datachess_games.db
+python -m training.train                           # supervised training
+python -m training.RL_pipeline --episodes 50       # self-play RL (add --value_shaping for the old targets)
+```
+
+The GUI looks for `training/rl/checkpoints/alpha_zero_rl_checkpoint_final.pth`, then
+`models/alpha_zero_rl_checkpoint_final.pth`, then the supervised model. If none exists it
+stops with an error instead of playing random moves.
+
+## Tests
+
+```bash
+pytest -q
+ruff check .
+```
+
+CI runs both on every push and pull request.

@@ -1,7 +1,8 @@
 import sqlite3
+from config.paths import GAMES_DB_PATH
 
 # Път до базата данни
-db_path = r"C:\Users\prezi\PycharmProjects\chess_ai_project\data\datachess_games.db"
+db_path = str(GAMES_DB_PATH)
 
 def remove_invalid_and_unknown_games():
     """Премахва партии с невалидни ходове и такива без разпознат дебют."""

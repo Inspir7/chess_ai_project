@@ -3,10 +3,8 @@ import numpy as np
 import chess
 import random
 import multiprocessing
-import time
-import os
 
-from config.paths import DATASETS_DIR
+from config.paths import GAMES_DB_PATH, PROCESSED_DIR
 from pathlib import Path
 
 
@@ -17,93 +15,14 @@ TOTAL_MOVES = get_total_move_count()
 
 # ============================================================
 # 1. HELPER FUNCTIONS
+# Board encoding lives in training/board_encoding.py; re-exported here so
+# older imports (`from data.generate_labeled_data import fen_to_tensor`) still work.
 # ============================================================
-
-def determine_phase(board):
-    """Определя фазата на играта (0=Opening, 1=Mid, 2=End)"""
-    piece_values = {'p': 1, 'n': 3, 'b': 3, 'r': 5, 'q': 9, 'k': 0}
-    total_value = sum(piece_values[piece.symbol().lower()] for piece in board.piece_map().values())
-    if total_value > 20:
-        return 0
-    elif total_value > 10:
-        return 1
-    else:
-        return 2
-
-
-def get_canonical_data(board, next_move):
-    """
-    Помощна функция за Supervised Learning.
-    Връща завъртяна дъска и завъртян ход.
-    """
-    if board.turn == chess.WHITE:
-        return board, next_move
-    else:
-        # Завъртаме дъската
-        board_flipped = board.transform(chess.flip_vertical)
-        board_flipped = board_flipped.transform(chess.flip_horizontal)
-
-        # Завъртаме и хода
-        if next_move:
-            def flip_square(sq):
-                return chess.square(7 - chess.square_file(sq), 7 - chess.square_rank(sq))
-
-            from_sq = flip_square(next_move.from_square)
-            to_sq = flip_square(next_move.to_square)
-            move_flipped = chess.Move(from_sq, to_sq, promotion=next_move.promotion)
-            return board_flipped, move_flipped
-
-        return board_flipped, None
-
-
-def fen_to_tensor(input_data):
-    """
-    Приема chess.Board или FEN.
-    Връща (8,8,15) тензор.
-    FIX: Завърта дъската И разменя цветовете на каналите!
-    """
-    # 1. Input Check
-    if isinstance(input_data, str):
-        board = chess.Board(input_data)
-    else:
-        board = input_data
-
-    # 2. Дефинираме мапинга ПО ПОДРАЗБИРАНЕ (за Бели)
-    # P=0..5 (My pieces), p=6..11 (Enemy pieces)
-    piece_map = {
-        'P': 0, 'N': 1, 'B': 2, 'R': 3, 'Q': 4, 'K': 5,
-        'p': 6, 'n': 7, 'b': 8, 'r': 9, 'q': 10, 'k': 11
-    }
-
-    # 3. PERSPECTIVE FLIP & COLOR SWAP (Това липсваше!)
-    if board.turn == chess.BLACK:
-        # А) Завъртаме дъската геометрично
-        board = board.transform(chess.flip_vertical)
-        board = board.transform(chess.flip_horizontal)
-
-        # Б) РАЗМЕНЯМЕ КАНАЛИТЕ! (Критичната поправка)
-        # Сега черните фигури ('p') стават "Наши" (0..5)
-        # А белите фигури ('P') стават "Вражески" (6..11)
-        piece_map = {
-            'p': 0, 'n': 1, 'b': 2, 'r': 3, 'q': 4, 'k': 5,
-            'P': 6, 'N': 7, 'B': 8, 'R': 9, 'Q': 10, 'K': 11
-        }
-
-    # 4. Пълнене на тензора
-    tensor = np.zeros((8, 8, 15), dtype=np.float32)
-
-    for square, piece in board.piece_map().items():
-        x, y = divmod(square, 8)
-        # Използваме динамичния piece_map
-        channel = piece_map[piece.symbol()]
-        tensor[7 - x, y, channel] = 1.0
-
-    # 5. Global features
-    tensor[:, :, 12] = 1.0  # Винаги 1, защото гледаме от наша гледна точка
-    tensor[:, :, 13] = board.fullmove_number / 100.0
-    tensor[:, :, 14] = determine_phase(board)
-
-    return tensor
+from training.board_encoding import (  # noqa: E402,F401
+    determine_phase,
+    fen_to_tensor,
+    get_canonical_data,
+)
 
 
 def get_value_target(result_str, original_turn):
@@ -223,9 +142,7 @@ def parallel_process_games(rows, output_folder, file_prefix, num_workers=6, game
 if __name__ == "__main__":
     multiprocessing.freeze_support()
 
-    DB_PATH = DATASETS_DIR / "datachess_games.db"
-
-    PROCESSED_DIR = DATASETS_DIR / "processed"
+    DB_PATH = GAMES_DB_PATH
     TRAIN_DIR = PROCESSED_DIR / "train"
     VAL_DIR = PROCESSED_DIR / "val"
     TEST_DIR = PROCESSED_DIR / "test"

@@ -21,6 +21,7 @@ import torch.nn.functional as F
 import torch.multiprocessing as mp
 import torch.optim as optim
 
+from config.paths import CHECKPOINTS_DIR as _CKPT, LOGS_DIR as _LOGS, SELFPLAY_DIR, SUPERVISED_MODEL_PATH
 from models.AlphaZero import AlphaZeroModel
 from training.self_play import play_episode
 from training.buffer import ReplayBuffer
@@ -28,11 +29,9 @@ from training.buffer import ReplayBuffer
 # ============================================================
 # Пътища и директории
 # ============================================================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-LOG_DIR = os.path.join(BASE_DIR, "logs")
-SELFPLAY_SAVE_DIR = os.path.join(BASE_DIR, "rl", "selfplay_data")
-CHECKPOINT_DIR = os.path.join(BASE_DIR, "rl", "checkpoints")
+LOG_DIR = str(_LOGS)
+SELFPLAY_SAVE_DIR = str(SELFPLAY_DIR)
+CHECKPOINT_DIR = str(_CKPT)
 
 os.makedirs(LOG_DIR, exist_ok=True)
 os.makedirs(SELFPLAY_SAVE_DIR, exist_ok=True)
@@ -41,7 +40,7 @@ os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 STATS_CSV = os.path.join(LOG_DIR, "rl_stats.csv")
 
 # Supervised моделът, който обучавахме с train.py
-SUPERVISED_INIT_PATH = os.path.join(BASE_DIR, "alpha_zero_supervised.pth")
+SUPERVISED_INIT_PATH = str(SUPERVISED_MODEL_PATH)
 
 # Основен RL модел и optimizer (тук се пазят чекпойнтовете)
 RL_MODEL_PATH = os.path.join(CHECKPOINT_DIR, "alpha_zero_rl_checkpoint_final.pth")
@@ -68,6 +67,7 @@ def _worker_self_play(
         games_per_worker,
         queue,
         device_str="cpu",
+        value_shaping=False,
 ):
     """
     Един worker:
@@ -112,6 +112,7 @@ def _worker_self_play(
                 simulations=sims,
                 base_temperature=temperature,
                 verbose=False,
+                value_shaping=value_shaping,
             )
 
             total_examples.extend(examples)
@@ -158,24 +159,19 @@ class RLPipeline:
             supervised_path: str = SUPERVISED_INIT_PATH,
             rl_model_path: str = RL_MODEL_PATH,
             optimizer_path: str = RL_OPT_PATH,
-            lr: float = 0.000035,
+            lr: float = 2e-4,
             weight_decay: float = 1e-4,
             buffer_capacity: int = 1_200_000,
     ):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         self.model = AlphaZeroModel().to(self.device)
-        #self.optimizer = optim.Adam(self.model.parameters(), lr=lr, weight_decay=weight_decay)
-
-        # VREMENNO Хардкодваме стойността, за да игнорираме всичко друго
-        #self.optimizer = optim.Adam(self.model.parameters(), lr=0.000035, weight_decay=weight_decay)
-        # Фина настройка за Фаза 2 (Bootcamp)
-        # Намаляваме от 0.000035 на 0.00002
-        #self.optimizer = optim.Adam(self.model.parameters(), lr=0.00002, weight_decay=weight_decay)
-
-        # === ФАЗА VI: ANNEALING / STABILIZATION ===
-        # Много нисък LR за фино полиране
-        self.optimizer = optim.Adam(self.model.parameters(), lr=0.0000005, weight_decay=weight_decay)
+        # Learning rate comes from the constructor / --lr flag. The old hardcoded
+        # 5e-7 was below the scheduler's eta_min (1e-6), so the LR rose instead of
+        # decaying and training effectively stalled.
+        self.lr = lr
+        self.optimizer = optim.Adam(self.model.parameters(), lr=lr, weight_decay=weight_decay)
+        self.value_shaping = False
 
         # LR scheduler ще се създаде в run_training,
         # защото там знаем episodes * train_steps (T_max за cosine).
@@ -277,6 +273,11 @@ class RLPipeline:
     # Parallel self-play
     # ---------------------------------------------------------
     def _collect_self_play_parallel(self, sims, temperature, processes, games_per_worker):
+        if not os.path.exists(self.supervised_path):
+            raise FileNotFoundError(
+                f"Frozen opponent weights not found at {self.supervised_path}. "
+                "Train a supervised model first (training/train.py)."
+            )
         ctx = mp.get_context("spawn")
         queue = ctx.Queue()
 
@@ -298,7 +299,8 @@ class RLPipeline:
 
             p = ctx.Process(
                 target=_worker_self_play,
-                args=(wid, model_state, frozen_state, sims, temperature, games_per_worker, queue, device_str),
+                args=(wid, model_state, frozen_state, sims, temperature, games_per_worker, queue, device_str,
+                      self.value_shaping),
             )
             p.start()
             procs.append(p)
@@ -436,7 +438,7 @@ class RLPipeline:
         self.scheduler = optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer,
             T_max=total_train_steps,
-            eta_min=1e-6,
+            eta_min=self.lr * 0.05,
         )
 
         # Temperature schedule: линейно от temperature → final_temp
@@ -499,7 +501,7 @@ class RLPipeline:
 
                 # Статистика за игрите + Elo proxy
                 if results:
-                    draws = results.count("1/2-1/2")
+                    draws = sum(1 for r in results if r.startswith("1/2-1/2"))
                     # Старо (грешно за новите надписи):
                     # whites = results.count("1-0")
                     # blacks = results.count("0-1")
@@ -604,10 +606,17 @@ if __name__ == "__main__":
     )
     parser.add_argument("--processes", type=int, default=NUM_PROCESSES)
     parser.add_argument("--games_per_worker", type=int, default=GAMES_PER_PROCESS)
+    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument(
+        "--value_shaping",
+        action="store_true",
+        help="Use the old material-based value targets for draws and unfinished games.",
+    )
 
     args = parser.parse_args()
 
-    pipeline = RLPipeline()
+    pipeline = RLPipeline(lr=args.lr)
+    pipeline.value_shaping = args.value_shaping
 
     print("=======================================")
     print("🚀 Starting AlphaZero RL Training...")

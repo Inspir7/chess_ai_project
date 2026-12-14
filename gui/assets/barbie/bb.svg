@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="96.582581mm"
+   height="199.05963mm"
+   viewBox="0 0 96.582581 199.05963"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1">
+    <filter
+       style="color-interpolation-filters:sRGB"
+       id="filter6"
+       x="-0.2033276"
+       y="-0.075864033"
+       width="1.5152704"
+       height="1.1652366">
+      <feFlood
+         result="flood"
+         in="SourceGraphic"
+         flood-opacity="0.498039"
+         flood-color="rgb(0,0,0)"
+         id="feFlood5" />
+      <feGaussianBlur
+         result="blur"
+         in="SourceGraphic"
+         stdDeviation="3.400000"
+         id="feGaussianBlur5" />
+      <feOffset
+         result="offset"
+         in="blur"
+         dx="6.923077"
+         dy="2.307692"
+         id="feOffset5" />
+      <feComposite
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset"
+         id="feComposite5" />
+      <feComposite
+         result="fbSourceGraphic"
+         operator="over"
+         in="SourceGraphic"
+         in2="comp1"
+         id="feComposite6" />
+      <feColorMatrix
+         result="fbSourceGraphicAlpha"
+         in="fbSourceGraphic"
+         values="0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 1 0"
+         id="feColorMatrix6" />
+      <feColorMatrix
+         id="feColorMatrix7"
+         values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0.85 0"
+         result="color"
+         in="fbSourceGraphic" />
+      <feGaussianBlur
+         id="feGaussianBlur7"
+         in="fbSourceGraphicAlpha"
+         stdDeviation="2"
+         result="blur" />
+      <feSpecularLighting
+         id="feSpecularLighting7"
+         in="blur"
+         specularExponent="25"
+         specularConstant="0.71646303"
+         surfaceScale="5"
+         lighting-color="#ffffff"
+         result="specular">
+        <feDistantLight
+           id="feDistantLight7"
+           elevation="59"
+           azimuth="184" />
+      </feSpecularLighting>
+      <feComposite
+         id="feComposite7"
+         in="specular"
+         in2="fbSourceGraphic"
+         k3="1"
+         k2="1"
+         operator="arithmetic"
+         result="composite1"
+         k1="0"
+         k4="0" />
+      <feComposite
+         id="feComposite8"
+         in="composite1"
+         in2="color"
+         operator="atop"
+         result="composite2" />
+    </filter>
+    <filter
+       style="color-interpolation-filters:sRGB"
+       id="filter4-5"
+       x="-0.09768486"
+       y="-0.050110281"
+       width="1.2475518"
+       height="1.1091433">
+      <feFlood
+         result="flood"
+         in="SourceGraphic"
+         flood-opacity="0.498039"
+         flood-color="rgb(0,0,0)"
+         id="feFlood3-4" />
+      <feGaussianBlur
+         result="blur"
+         in="SourceGraphic"
+         stdDeviation="3.400000"
+         id="feGaussianBlur3-3" />
+      <feOffset
+         result="offset"
+         in="blur"
+         dx="6.923077"
+         dy="2.307692"
+         id="feOffset3-1" />
+      <feComposite
+         result="comp1"
+         operator="in"
+         in="flood"
+         in2="offset"
+         id="feComposite3-2" />
+      <feComposite
+         result="fbSourceGraphic"
+         operator="over"
+         in="SourceGraphic"
+         in2="comp1"
+         id="feComposite4-3" />
+      <feColorMatrix
+         result="fbSourceGraphicAlpha"
+         in="fbSourceGraphic"
+         values="0 0 0 -1 0 0 0 0 -1 0 0 0 0 -1 0 0 0 0 1 0"
+         id="feColorMatrix7-3" />
+      <feColorMatrix
+         id="feColorMatrix8-4"
+         values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0.85 0"
+         result="color"
+         in="fbSourceGraphic" />
+      <feGaussianBlur
+         id="feGaussianBlur8-1"
+         in="fbSourceGraphicAlpha"
+         stdDeviation="2"
+         result="blur" />
+      <feSpecularLighting
+         id="feSpecularLighting8-1"
+         in="blur"
+         specularExponent="25"
+         specularConstant="0.71646303"
+         surfaceScale="5"
+         lighting-color="#ffffff"
+         result="specular">
+        <feDistantLight
+           id="feDistantLight8-3"
+           elevation="59"
+           azimuth="184" />
+      </feSpecularLighting>
+      <feComposite
+         id="feComposite8-8"
+         in="specular"
+         in2="fbSourceGraphic"
+         k3="1"
+         k2="1"
+         operator="arithmetic"
+         result="composite1"
+         k1="0"
+         k4="0" />
+      <feComposite
+         id="feComposite9-7"
+         in="composite1"
+         in2="color"
+         operator="atop"
+         result="composite2" />
+    </filter>
+  </defs>
+  <g
+     id="layer1"
+     transform="translate(-56.643353,-41.870291)">
+    <g
+       id="g5"
+       style="fill:#000000;fill-opacity:1;filter:url(#filter6)"
+       transform="translate(-5.4695862,-31.195883)">
+      <g
+         id="g1"
+         transform="matrix(0.54494569,0,0,0.54494569,-84.177487,152.61574)"
+         style="fill:#000000;fill-opacity:1">
+        <path
+           style="fill:#000000;fill-opacity:1;stroke-width:0.264583"
+           d="m 292.89967,176.92542 c 0,1.13202 0,2.26404 0,3.39603"
+           id="path33" />
+        <rect
+           style="fill:#000000;fill-opacity:1;stroke-width:0.264365"
+           id="rect34"
+           width="116.57117"
+           height="11.368885"
+           x="292.56006"
+           y="179.91394" />
+        <path
+           style="fill:#000000;fill-opacity:1;stroke-width:0.264583"
+           d="m 295.70706,181.04028 c -8.60329,-1.02447 2.41117,-3.50357 9.52587,-5.80155 7.11469,-2.29799 10.32961,-4.41485 14.08793,-7.71471 3.75832,-3.29986 8.05987,-7.78253 10.25598,-10.0692 2.19611,-2.28667 2.28666,-2.37722 4.25639,-4.55638 1.96973,-2.17916 5.81842,-6.44667 9.57678,-9.60505 3.75835,-3.15838 7.42592,-5.20724 12.88232,-6.96755 5.4564,-1.76031 12.70113,-3.2319 18.71782,-4.4658 6.01669,-1.2339 10.80491,-2.23003 15.08399,-3.63941 4.27908,-1.40938 8.04854,-3.23185 11.27221,-6.12991 3.22366,-2.89806 5.90113,-6.87133 6.96525,-7.83357 1.06413,-0.96224 0.51472,1.08671 0.48905,14.93154 -0.0257,13.84482 0.4724,39.48437 0.3592,50.15358 -0.1132,10.6692 -0.8377,6.36747 -9.01065,4.18273 -8.17296,-2.18473 -23.79502,-2.25266 -45.7167,-2.07153 -21.92168,0.18112 -50.14216,0.61128 -58.74544,-0.41319 z"
+           id="path34" />
+        <rect
+           style="fill:#000000;fill-opacity:1;stroke-width:0.168967"
+           id="rect1"
+           width="0.52830291"
+           height="77.227699"
+           x="408.63693"
+           y="114.06178" />
+      </g>
+      <path
+         style="opacity:1;fill:#000000;fill-opacity:1;stroke:none;stroke-width:14;stroke-linecap:round;stroke-linejoin:round"
+         d="m 103.51455,35.860285 c 1.12064,0.704399 3.3619,2.113192 5.76329,3.746135 2.40138,1.632943 4.96278,3.489957 7.33214,5.315006 2.36936,1.825049 4.54655,3.618029 6.30756,5.539138 1.76101,1.921108 3.10574,3.970225 4.03427,6.403629 0.92853,2.433405 1.44081,5.250943 1.85705,9.605464 0.41624,4.354522 0.73642,10.245737 0.86449,14.632247 0.12807,4.386509 0.064,7.268082 0.12007,9.525376 0.056,2.257294 0.23213,3.890183 0.56833,4.802701 0.33619,0.912518 0.83246,1.104622 1.44081,1.336756 0.60835,0.232134 1.32874,0.504282 1.777,0.824469 0.44825,0.320186 0.62435,0.688386 0.7124,10.626124 0.0881,9.93774 0.0881,29.44422 0.40023,39.49792 0.31219,10.05369 0.93653,10.65417 1.29673,11.21058 0.36021,0.5564 0.45626,1.06867 0.50428,2.4935 0.048,1.42483 0.048,3.7621 0.16009,5.11487 0.11207,1.35277 0.33619,1.72097 0.60835,2.00113 0.27216,0.28016 0.59234,0.47227 0.93654,0.7044 0.34419,0.23214 0.71239,0.50428 1.00056,0.92853 0.28816,0.42425 0.49627,1.00056 0.62435,1.48884 0.12807,0.48828 0.1761,0.8885 0.20012,2.85765 0.024,1.96915 0.024,5.50708 0.10406,7.50021 0.08,1.99313 0.24013,2.44138 0.3842,4.99698 0.14408,2.55561 0.27213,7.21837 0.40018,11.88123 -1.34114,1.98258 -2.68224,3.9651 -4.03674,5.47457 -1.3545,1.50947 -2.72224,2.54573 -4.48868,3.55503 -1.76644,1.0093 -3.93138,1.99153 -5.84288,2.70263 -1.9115,0.71111 -3.56932,1.151 -6.05093,1.93799 -2.48162,0.78698 -5.78666,1.92095 -8.4958,3.25848 -2.70914,1.33753 -4.82201,2.87843 -6.73547,4.75154 -1.91345,1.87311 -3.6272,4.07815 -5.19959,5.9971 -1.57239,1.91895 -3.003215,3.55155 -4.509959,5.44821 -1.506745,1.89666 -3.089226,4.05715 -4.837383,5.92622 -1.748156,1.86908 -3.661791,3.44653 -5.707664,4.92141 -2.045874,1.47488 -4.223783,2.84703 -6.401739,4.21922 0.04067,0.097 0.08135,0.19411 0.213747,-9.73714 0.132399,-9.93125 0.356525,-29.89082 0.538904,-40.25482 0.182379,-10.364 0.323005,-11.13242 0.505384,-11.74077 0.18238,-0.60835 0.406501,-1.05659 0.582603,-1.55288 0.176103,-0.49629 0.304172,-1.04058 0.368208,-3.16983 0.06404,-2.12924 0.06404,-5.84326 0.112066,-7.89243 0.04803,-2.04916 0.14408,-2.43337 0.336189,-2.76956 0.192109,-0.33619 0.480268,-0.62435 0.816462,-0.94454 0.336195,-0.32018 0.720405,-0.67237 0.912514,-2.20927 0.19211,-1.5369 0.19211,-4.25838 0.224129,-5.8753 0.03202,-1.61692 0.09605,-2.1292 0.416241,-2.68952 0.320189,-0.56033 0.896502,-1.16866 1.232693,-1.66494 0.336191,-0.49629 0.432243,-0.8805 0.48027,-10.24598 0.04803,-9.36548 0.04803,-27.71149 0.06404,-37.23688 0.01601,-9.525398 0.04802,-10.229782 0.288164,-10.774095 0.240139,-0.544313 0.688384,-0.928523 1.152652,-1.15265 0.464267,-0.224127 0.944529,-0.288162 1.456825,-0.336189 0.512295,-0.04803 1.056593,-0.08004 1.328746,-3.906282 0.272153,-3.826239 0.272153,-11.446395 0.3522,-16.441245 0.08005,-4.994849 0.240134,-7.364142 0.496283,-9.829563 0.256148,-2.46542 0.60834,-5.026817 1.088617,-7.684348 0.480278,-2.65753 1.08861,-5.411033 2.305316,-8.933069 1.216707,-3.522035 3.041702,-7.812375 4.290414,-10.389843 1.248712,-2.577467 1.921073,-3.441937 2.529423,-3.9062 0.60835,-0.464264 1.15265,-0.528299 1.4248,-0.560317 0.27216,-0.03202 0.27222,-0.03202 1.39285,0.672376 z"
+         id="path2"
+         transform="matrix(1,0,0,0.74981012,-3.5318754,59.649621)" />
+    </g>
+  </g>
+</svg>
