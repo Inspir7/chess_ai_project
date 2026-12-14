@@ -9,6 +9,7 @@ description = "AlphaZero-inspired chess engine: neural network + MCTS, trained b
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "zstandard>=0.22",
     "chess>=1.10",
     "numpy>=1.24",
     "torch>=2.1",
@@ -23,7 +24,7 @@ dev = ["pytest>=8", "ruff>=0.5"]
 chess-ai-gui = "gui.app:main"
 
 [tool.setuptools.packages.find]
-include = ["config*", "models*", "training*", "data*", "evaluation*", "gui*", "utils*", "analysis*"]
+include = ["az*", "config*", "models*", "training*", "data*", "evaluation*", "gui*", "utils*", "analysis*"]
 
 [tool.setuptools.package-data]
 gui = ["assets/**/*"]

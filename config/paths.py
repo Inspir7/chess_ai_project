@@ -28,13 +28,21 @@ SELFPLAY_DIR = RL_DIR / "selfplay_data"
 SUPERVISED_MODEL_PATH = TRAINING_DIR / "alpha_zero_supervised.pth"
 RL_MODEL_PATH = CHECKPOINTS_DIR / "alpha_zero_rl_checkpoint_final.pth"
 
+# v2 engine (az/): supervised start and the RL loop's current best network
+V2_DIR = TRAINING_DIR / "v2"
+V2_SUPERVISED_PATH = V2_DIR / "supervised.pt"
+V2_RL_DIR = V2_DIR / "rl"
+V2_BEST_PATH = V2_RL_DIR / "best.pt"
+
 
 def default_model_path() -> Path:
-    """Weights used for play: $CHESS_AI_MODEL, else the RL checkpoint, else the supervised model."""
+    """Weights used for play: $CHESS_AI_MODEL, else the newest network that exists
+    (v2 RL best, v2 supervised, then the older v1 checkpoints)."""
     env = os.environ.get("CHESS_AI_MODEL")
     if env:
         return Path(env)
-    for candidate in (RL_MODEL_PATH, MODELS_DIR / RL_MODEL_PATH.name, SUPERVISED_MODEL_PATH):
+    for candidate in (V2_BEST_PATH, V2_SUPERVISED_PATH, RL_MODEL_PATH, MODELS_DIR / RL_MODEL_PATH.name,
+                      SUPERVISED_MODEL_PATH):
         if candidate.exists():
             return candidate
     return RL_MODEL_PATH

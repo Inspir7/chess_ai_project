@@ -202,3 +202,4 @@ analysis/rl_dashboard.html
 training/rl/
 training/logs/
 models/*.pth
+training/v2/
