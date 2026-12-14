@@ -4,8 +4,8 @@ import torch
 import torch.nn.functional as F
 import chess
 
-from data.generate_labeled_data import fen_to_tensor
-from training.move_encoding import move_to_index, get_total_move_count, flip_move_index
+from training.board_encoding import board_to_input
+from training.move_encoding import move_to_index, get_total_move_count, FLIP_PERMUTATION
 
 
 # =====================================================
@@ -46,8 +46,13 @@ class MCTS:
         c_puct=3.0,
         dirichlet_alpha=0.3,
         dirichlet_epsilon=0.25,
-        batch_size=16,  # запазваме аргумента, макар да не се ползва
+        batch_size=16,  # unused; kept for backward compatibility
+        add_noise=False,
     ):
+        """
+        add_noise: add Dirichlet noise to the root priors. Use True for self-play
+        (exploration) and False for actual play and evaluation.
+        """
         self.model = model
         self.device = device
         self.simulations = simulations
@@ -55,6 +60,7 @@ class MCTS:
 
         self.dirichlet_alpha = dirichlet_alpha
         self.dirichlet_epsilon = dirichlet_epsilon
+        self.add_noise = add_noise
 
         self.total_moves = get_total_move_count()
         self.last_root = None
@@ -72,8 +78,9 @@ class MCTS:
         # 1. Expand Root
         _ = self._evaluate_and_expand(root)
 
-        # 2. Add Noise
-        self._apply_dirichlet_noise(root, move_number)
+        # 2. Add Noise (self-play only)
+        if self.add_noise:
+            self._apply_dirichlet_noise(root, move_number)
 
         # 3. Main Loop
         for _ in range(self.simulations):
@@ -108,27 +115,21 @@ class MCTS:
             return 0.0
 
         # 1. INPUT
-        state_tensor = fen_to_tensor(board)
-        state_tensor = torch.tensor(state_tensor, dtype=torch.float32).unsqueeze(0)
-        state_tensor = state_tensor.permute(0, 3, 1, 2).to(self.device)
+        state_tensor = torch.from_numpy(board_to_input(board).copy()).unsqueeze(0).to(self.device)
 
         # 2. INFERENCE
-        self.model.eval()
+        if self.model.training:
+            self.model.eval()
         with torch.no_grad():
             policy_logits, value = self.model(state_tensor)
 
         leaf_value = value.item()
         policy_probs = torch.softmax(policy_logits, dim=1).cpu().numpy()[0]
 
-        # 3. OUTPUT FLIP (FIXED)
+        # 3. OUTPUT FLIP: the network answers in the side-to-move frame.
+        # The flip is its own inverse, so a gather by the permutation maps it back.
         if board.turn == chess.BLACK:
-            fixed_policy = np.zeros_like(policy_probs)
-            for i in range(len(policy_probs)):
-                if policy_probs[i] > 1e-8: # лека оптимизация
-                    mirror_idx = flip_move_index(i)
-                    if mirror_idx < len(fixed_policy):
-                        fixed_policy[mirror_idx] = policy_probs[i]
-            policy_probs = fixed_policy
+            policy_probs = policy_probs[FLIP_PERMUTATION]
 
         # 4. EXPAND (FIXED CONSTRUCTOR)
         legal_moves = list(board.legal_moves)

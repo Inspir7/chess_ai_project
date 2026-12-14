@@ -13,45 +13,23 @@ from torch.utils.data import IterableDataset, DataLoader
 from torch.utils.tensorboard import SummaryWriter
 
 from models.AlphaZero import AlphaZeroModel
-from training.move_encoding import flip_move_index
+from config.paths import PROCESSED_DIR, SUPERVISED_MODEL_PATH, LOGS_DIR
 
-
-# ============================================================
-# DATA AUGMENTATION HELPERS
-# ============================================================
-
-def flip_state(tensor_chw: torch.Tensor):
-    """
-    tensor shape: (15, 8, 8)
-    Horizontal mirror (file a <-> file h).
-    """
-    return torch.flip(tensor_chw, dims=[2])  # flip width
-
-
-def flip_policy_index(pi_idx: torch.Tensor):
-    """
-    Takes an integer index (0..4671), applies mirror transform.
-    """
-    new_idx = flip_move_index(int(pi_idx.item()))
-    return torch.tensor(new_idx, dtype=torch.long)
-
-
-def flip_value(v: torch.Tensor):
-    """
-    Value DOES NOT change when flipping board left-right.
-    (We do not flip perspective)
-    """
-    return v
+# Note: the earlier left-right "augmentation" was removed. It mirrored the board
+# horizontally but transformed the move label with a 180-degree rotation, so half of
+# the augmented samples had the wrong target. Chess is also not left-right symmetric
+# once castling is involved, so no augmentation is applied.
 
 
 # ===================================================================
 #  STREAMING DATASET (RAM-friendly)
 # ===================================================================
 class ShardedIterableDataset(IterableDataset):
-    def __init__(self, folder, prefix, augment=False):
+    def __init__(self, folder, prefix, shuffle=False, seed=None):
         self.folder = folder
         self.prefix = prefix
-        self.augment = augment
+        self.shuffle = shuffle
+        self.seed = seed
 
         # Търсим файлове, които започват с "train_states_" или "val_states_"
         self.state_files = sorted(
@@ -74,7 +52,9 @@ class ShardedIterableDataset(IterableDataset):
         print(f"[STREAM] Dataset '{prefix}' in '{folder}': {self.num_shards} shards found.")
 
     def __iter__(self):
-        for i in range(self.num_shards):
+        rng = np.random.default_rng(self.seed)
+        shard_order = rng.permutation(self.num_shards) if self.shuffle else range(self.num_shards)
+        for i in shard_order:
             s_path = os.path.join(self.folder, self.state_files[i])
             p_path = os.path.join(self.folder, self.policy_files[i])
             v_path = os.path.join(self.folder, self.value_files[i])
@@ -87,7 +67,10 @@ class ShardedIterableDataset(IterableDataset):
                 print(f"Skipping corrupted file {s_path}: {e}")
                 continue
 
-            for j in range(states.shape[0]):
+            # Positions inside a shard are stored game by game; shuffle them so a
+            # batch is not made of consecutive moves from the same few games.
+            order = rng.permutation(states.shape[0]) if self.shuffle else range(states.shape[0])
+            for j in order:
                 # NHWC -> CHW
                 s = torch.tensor(
                     states[j].transpose(2, 0, 1),
@@ -98,14 +81,6 @@ class ShardedIterableDataset(IterableDataset):
                 p = torch.tensor(pi_idx, dtype=torch.long)
                 v = torch.tensor(values[j], dtype=torch.float32)
 
-                # =============================
-                # OPTIONAL DATA AUGMENTATION
-                # =============================
-                if self.augment and np.random.rand() < 0.5:
-                    s = flip_state(s)
-                    p = flip_policy_index(p)
-                    v = flip_value(v)
-
                 yield s, p, v
 
 
@@ -115,12 +90,11 @@ class ShardedIterableDataset(IterableDataset):
 def main():
     parser = argparse.ArgumentParser()
     # Стандартната директория е project_root/data/processed
-    default_data_dir = os.path.join(PROJECT_ROOT, "data", "processed")
+    default_data_dir = str(PROCESSED_DIR)
 
     parser.add_argument("--data_dir", default=default_data_dir)
-    parser.add_argument("--save", default=os.path.join(PROJECT_ROOT,
-                                                       "training/rl/checkpoints/alpha_zero_supervised.pth"))
-    # ^ Промених save path-а да съвпада с този, който ползваш за игра!
+    # Saved where the RL pipeline looks for its supervised starting point.
+    parser.add_argument("--save", default=str(SUPERVISED_MODEL_PATH))
 
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch", type=int, default=256)
@@ -128,7 +102,7 @@ def main():
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    writer = SummaryWriter(log_dir="logs/supervised_streaming")
+    writer = SummaryWriter(log_dir=str(LOGS_DIR / "supervised_streaming"))
 
     # --- ТУК Е ГОЛЯМАТА ПРОМЯНА ---
     # Сочим към правилните подпапки и ползваме правилния префикс ("train", не "train_labeled")
@@ -136,10 +110,10 @@ def main():
     val_dir = os.path.join(args.data_dir, "val")
 
     print(f"Loading Training Data from: {train_dir}")
-    train_ds = ShardedIterableDataset(train_dir, "train", augment=True)
+    train_ds = ShardedIterableDataset(train_dir, "train", shuffle=True)
 
     print(f"Loading Validation Data from: {val_dir}")
-    val_ds = ShardedIterableDataset(val_dir, "val", augment=False)
+    val_ds = ShardedIterableDataset(val_dir, "val", shuffle=False)
 
     train_loader = DataLoader(train_ds, batch_size=args.batch)
     val_loader = DataLoader(val_ds, batch_size=args.batch)

@@ -1,9 +1,10 @@
 import pandas as pd
 import plotly.graph_objects as go
 import time
+from config.paths import ANALYSIS_DIR, LOGS_DIR
 
-CSV_PATH = "/home/presi/projects/chess_ai_project/training/logs/rl_stats.csv"
-OUTPUT_HTML = "/home/presi/projects/chess_ai_project/analysis/rl_dashboard.html"
+CSV_PATH = str(LOGS_DIR / "rl_stats.csv")
+OUTPUT_HTML = str(ANALYSIS_DIR / "rl_dashboard.html")
 
 
 def preprocess_dataframe(df):

@@ -5,10 +5,11 @@ from pathlib import Path
 import datetime
 import chess
 import chess.pgn
+from config.paths import SELFPLAY_DIR
 
 # === Directories ===
 DEFAULT_DIR = Path(__file__).resolve().parent / "rl" / "selfplay_data"
-ALT_DIR = Path("/home/presi/projects/chess_ai_project/training/training/rl/selfplay_data")
+ALT_DIR = SELFPLAY_DIR
 SELFPLAY_DIR = DEFAULT_DIR if DEFAULT_DIR.exists() else ALT_DIR
 
 print(f"[INFO] Using self-play data from: {SELFPLAY_DIR}")

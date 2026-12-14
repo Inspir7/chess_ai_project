@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chess-ai-project"
+version = "0.2.0"
+description = "AlphaZero-inspired chess engine: neural network + MCTS, trained by supervised learning and self-play"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "chess>=1.10",
+    "numpy>=1.24",
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.6"]
+train = ["tensorboard>=2.14", "matplotlib>=3.7", "pandas>=2.0"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+chess-ai-gui = "gui.app:main"
+
+[tool.setuptools.packages.find]
+include = ["config*", "models*", "training*", "data*", "evaluation*", "gui*", "utils*", "analysis*"]
+
+[tool.setuptools.package-data]
+gui = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+# Correctness checks only for now (undefined names, syntax errors, unused imports in
+# the core modules). Style rules can be tightened once the codebase is restructured.
+select = ["E9", "F63", "F7", "F82"]

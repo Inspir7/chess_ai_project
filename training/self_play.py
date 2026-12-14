@@ -5,7 +5,7 @@ import random
 
 from training.mcts import MCTS
 from training.move_encoding import move_to_index, get_total_move_count
-from data.generate_labeled_data import fen_to_tensor
+from training.board_encoding import board_to_input, canonical_move
 
 
 # ============================================================
@@ -112,7 +112,20 @@ def play_episode(
         base_temperature=1.0,
         verbose=False,
         max_steps=220,  # Увеличено, за да има време за игра
+        value_shaping=False,
 ):
+    """
+    Play one self-play game and return (examples, result_str, ply).
+
+    examples: list of (state CHW, pi vector, value) where state and pi are both in
+    the side-to-move frame. Only the learner's moves are recorded when a frozen
+    opponent is used.
+
+    value_shaping: if False (default), value targets are the true game result
+    (draws and unfinished games score 0). If True, uses the older material-based
+    shaping (drawn games with a material edge score -0.8 for the side ahead,
+    unfinished games score tanh(material / 4)).
+    """
     board = chess.Board()
 
     # 1. Настройка на моделите (Main vs Frozen)
@@ -121,12 +134,12 @@ def play_episode(
     frozen_player_color = random.choice([chess.WHITE, chess.BLACK]) if use_frozen else None
 
     # Основен модел (Тигъра) - пълни симулации
-    mcts_main = MCTS(model, device, simulations=simulations)
+    mcts_main = MCTS(model, device, simulations=simulations, add_noise=True)
 
     # Frozen модел (Опонента) - намалени симулации (по-слаб)
     if use_frozen:
         frozen_sims = max(10, int(simulations * 0.5))  # 50% от силата
-        mcts_frozen = MCTS(frozen_model, device, simulations=frozen_sims)
+        mcts_frozen = MCTS(frozen_model, device, simulations=frozen_sims, add_noise=True)
     else:
         mcts_frozen = None
 
@@ -156,7 +169,7 @@ def play_episode(
     MERCY_THRESHOLD = 0.99
 
     # ================= GAME LOOP =================
-    while not board.is_game_over() and ply < max_steps:
+    while not board.is_game_over(claim_draw=True) and ply < max_steps:
 
         # --- A) Проверка за Adjudication (Служебна победа) ---
         # Правим го само след 20-тия ход, за да не прекъсваме гамбити в дебюта
@@ -189,23 +202,19 @@ def play_episode(
         else:
             pi_dict = mcts_main.run(board, move_number=ply)
 
-        # --- D) Запис на данните ---
-        pi_vector = np.zeros(total_moves, dtype=np.float32)
-        for mv, p in pi_dict.items():
-            idx = move_to_index(mv)
-            if idx is not None and 0 <= idx < total_moves:
-                pi_vector[idx] = p
+        # --- D) Record the learner's position (never the frozen opponent's) ---
+        # The policy target must be in the same side-to-move frame as the input,
+        # so Black's moves are rotated exactly like the board.
+        if not is_frozen_turn:
+            pi_vector = np.zeros(total_moves, dtype=np.float32)
+            for mv, p in pi_dict.items():
+                idx = move_to_index(canonical_move(mv, board.turn))
+                if 0 <= idx < total_moves:
+                    pi_vector[idx] += p
 
-        tens = fen_to_tensor(board.fen())
-        arr = np.array(tens, dtype=np.float32)
-        # Оправяне на дименсиите (Channel First)
-        if arr.shape == (8, 8, 15):
-            arr = arr.transpose(2, 0, 1)
-        else:
-            arr = arr.reshape(15, 8, 8)
-
-        player = 1 if board.turn == chess.WHITE else -1
-        examples.append((arr, pi_vector, player))
+            arr = np.ascontiguousarray(board_to_input(board), dtype=np.float32)
+            player = 1 if board.turn == chess.WHITE else -1
+            examples.append((arr, pi_vector, player))
 
         # --- E) Изиграване на ход ---
         move = sample_move_from_pi(pi_dict, temperature=T)
@@ -228,46 +237,31 @@ def play_episode(
             else:
                 break  # Мат или Пат
 
-        # 3. Промоция (за всеки случай)
-        if move.promotion is not None:
-            move = chess.Move(move.from_square, move.to_square, promotion=chess.QUEEN)
-
         # 4. Изпълнение
         board.push(move)
         ply += 1
 
-        # ================= END OF GAME =================
-        if board.is_game_over():
-            r = board.result()
-            if r == "1-0":
-                final_z = 1.0
-            elif r == "0-1":
-                final_z = -1.0
+    # ================= END OF GAME =================
+    # Note: this used to be a `while ... else:` block. Python runs a loop's `else`
+    # whenever the loop ends without `break`, so finished games were overwritten
+    # with the timeout branch and checkmates never produced a +1/-1 target.
+    if board.is_game_over(claim_draw=True):
+        r = board.result(claim_draw=True)
+        if r == "1-0":
+            final_z = 1.0
+        elif r == "0-1":
+            final_z = -1.0
+        else:
+            # Draw (stalemate, repetition, 50-move rule, insufficient material)
+            mat_score = static_material_eval(board)
+            if value_shaping and abs(mat_score) > 0.4:
+                # Penalise the side that was ahead in material but only drew
+                final_z = -0.8 * np.sign(mat_score)
             else:
-                '''При реми все пак гледаме материала
-                #mat_score = static_material_eval(board)
-                #final_z = mat_score * 0.5'''
-
-                # === ТУК Е МАГИЯТА ЗА ФАЗА 2 ===
-                # Реми (Stalemate, 3-fold repetition, 50-move rule)
-                mat_score = static_material_eval(board)  # Връща позитивнo за белите, негативно за черните
-
-                # Логика: "Ако имаш материално предимство, но направиш реми -> ГУБИШ ТОЧКИ"
-                # 0.4 съответства на около 2 пешки предимство.
-
-                if abs(mat_score) > 0.4:
-                    # Наказваме страната, която има материал, но не е успяла да бие
-                    # Вместо 0.0, даваме -0.5 (половин загуба)
-                    final_z = -0.8 * np.sign(mat_score)
-                else:
-                    # Ако материалът е равен, ремито е честно (0.0)
-                    final_z = 0.0
-
+                final_z = 0.0
     else:
-        # Timeout (Truncated) - не е стигнал threshold-а, но времето свърши
-        # Оценяваме позицията по материал
-        mat_score = static_material_eval(board)
-        final_z = mat_score
+        # Move limit reached without a result
+        final_z = static_material_eval(board) if value_shaping else 0.0
         r = "*"
 
     # Присвояване на резултата към всички стъпки

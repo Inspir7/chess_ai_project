@@ -1,8 +1,10 @@
-import sys
-import torch
-import torch.nn as nn
-import random
 import math
+import os
+import sys
+import threading
+from pathlib import Path
+
+import torch
 
 from PySide6.QtGui import QColor, QFont, QPainter, QRadialGradient, QPixmap, QImage, QPen, QIcon
 from PySide6.QtWidgets import (
@@ -15,7 +17,8 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QSlider,
     QLabel,
-    QPushButton
+    QPushButton,
+    QMessageBox,
 )
 from PySide6.QtCore import Qt, QRect, QTimer
 
@@ -26,73 +29,46 @@ from gui.game_mode import GameMode
 from gui.analysis_controller import AnalysisController
 from gui.panels import TopMovesWidget
 
+from config.paths import default_model_path
+from models.checkpoint import load_model
 from training.mcts import MCTS
-from training.move_encoding import get_total_move_count
 
-from models.AlphaZero import AlphaZeroModel
-'''
-# =========================================================
-# DUMMY MODEL (За да тръгне играта веднага)
-# =========================================================
-class DummyChessModel(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.output_size = get_total_move_count()
-
-    def forward(self, x):
-        batch_size = x.shape[0]
-        policy_logits = torch.randn(batch_size, self.output_size)
-        value = torch.tanh(torch.randn(batch_size, 1))
-        return policy_logits, value
-'''
 
 # =========================================================
 # AI WRAPPER
 # =========================================================
 class ChessAI:
-    def __init__(self):
+    """Wraps the trained model and MCTS for the GUI.
+
+    Weights: $CHESS_AI_MODEL if set, else the RL checkpoint, else the supervised model
+    (see config/paths.py). Search size: $CHESS_AI_SIMS (default 2000).
+    """
+
+    def __init__(self, model_path=None, simulations=None):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         print(f"AI using device: {self.device}")
 
-        import os
+        model_path = Path(model_path) if model_path else default_model_path()
+        # Fail loudly: the old code silently fell back to a random-output model.
+        self.model = load_model(model_path, self.device)
+        print(f"Loaded model weights from {model_path}")
 
-        # Вътре в ChessAI.__init__
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        model_path = os.path.join(base_dir, "models", "alpha_zero_rl_checkpoint_final.pth")
-
-        try:
-            self.model = AlphaZeroModel().to(self.device)
-            checkpoint = torch.load(model_path, map_location=self.device)
-
-            if isinstance(checkpoint, dict) and 'model_state_dict' in checkpoint:
-                self.model.load_state_dict(checkpoint['model_state_dict'])
-            else:
-                self.model.load_state_dict(checkpoint)
-
-            self.model.eval()
-            print("Successfully loaded the Presie AlphaZero model!")
-        except Exception as e:
-            print(f"Error while loading model: {e}")
-            # Fallback към Dummy
-            from training.move_encoding import get_total_move_count
-            class DummyModel(nn.Module):
-                def __init__(self):
-                    super().__init__()
-                    self.output_size = get_total_move_count()
-
-                def forward(self, x):
-                    return torch.randn(x.shape[0], self.output_size), torch.tanh(torch.randn(x.shape[0], 1))
-
-            self.model = DummyModel().to(self.device)
-
-        # Използваме твоя MCTS клас
-        self.mcts = MCTS(self.model, self.device, simulations=200)
+        if simulations is None:
+            simulations = int(os.environ.get("CHESS_AI_SIMS", "2000"))
+        # No Dirichlet noise: this is real play, not self-play exploration.
+        self.mcts = MCTS(self.model, self.device, simulations=simulations, add_noise=False)
+        # select_move_with_info runs on worker threads; MCTS keeps state (last_root).
+        self._lock = threading.Lock()
 
     def select_move(self, board):
         move, _ = self.select_move_with_info(board)
         return move
 
     def select_move_with_info(self, board):
+        with self._lock:
+            return self._select_move_with_info(board)
+
+    def _select_move_with_info(self, board):
         """
         Адаптер между твоя MCTS и GUI анализа.
         """
@@ -168,7 +144,7 @@ class MainWindow(QMainWindow):
 
         # ICON
         try:
-            base_pixmap = QPixmap("assets/barbie/icon-logo.png")
+            base_pixmap = QPixmap(str(Path(__file__).resolve().parent / "assets" / "barbie" / "icon-logo.png"))
             if not base_pixmap.isNull():
                 square_size = 64
                 square_pixmap = QPixmap(square_size, square_size)
@@ -443,7 +419,12 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    window = MainWindow()
+    try:
+        window = MainWindow()
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        QMessageBox.critical(None, "Model not found", str(e))
+        sys.exit(1)
 
     window.show()
     window.activateWindow()

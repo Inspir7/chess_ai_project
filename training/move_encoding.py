@@ -1,4 +1,5 @@
 import chess
+import numpy as np
 
 # ============================================================
 # CONSTANTS
@@ -35,6 +36,10 @@ REVERSE_PROMO = {
 def move_to_index(move: chess.Move) -> int:
     """
     Convert chess.Move into index 0..4671.
+
+    Note: promotions are keyed by destination square only, so two pawns promoting on
+    the same square to the same piece share an index. This is a known limitation of
+    this encoding and will go away with the planned 8x8x73 encoding.
     """
     from_sq = move.from_square
     to_sq = move.to_square
@@ -112,6 +117,13 @@ def flip_move_index(idx: int) -> int:
     new_to = 63 - to_sq
 
     return new_from * 64 + new_to
+
+
+# Precomputed permutation: FLIP_PERMUTATION[i] == flip_move_index(i).
+# Indices 4352..4671 are unused by the encoding and map to themselves.
+FLIP_PERMUTATION = np.array(
+    [flip_move_index(i) if i < 4352 else i for i in range(TOTAL_MOVES)], dtype=np.int64
+)
 
 
 # ============================================================
